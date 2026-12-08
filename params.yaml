@@ -15,6 +15,9 @@ excludePattern: "pooled"
 COND_SETUP: "ConditionSetup.tsv"
 # Place any Spectronaut report schema files (*.rs) in ./rs/ (default) to export them automatically
 # rs_dir: "rs"
+# Optional PTM input normalization (manageSNE only; requires PTM Localization enabled in settings):
+# INPUT_NORM_SNE: "/path/to/proteome_reference.sne"
+# SAMPLE_LINKING: "/path/to/SampleLinking.tsv"
 # PROP_DIA: "Kuiper_PTM_Probing_Search.prop"
 EXT_PSAR: "251020_THP1_DMSO_Search_SN20.2.psar"
 

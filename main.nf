@@ -12,90 +12,45 @@ include { WORKFLOW_DIA_BATCH } from './modules/SN_dia.nf'
 include { COMBINE_SNE_REPORT	} from './modules/combine_sne.nf'
 include { COMBINE_SNE	} from './modules/combine_sne.nf'
 include { MERGE_SNE	} from './modules/merge_sne.nf'
+include { MANAGE_SNE_PROCESS } from './modules/merge_sne.nf'
+include { EXPORT_REPORT } from './modules/merge_sne.nf'
 include { SAMPLING_RAWFILES  } from './modules/rawfile_sampling.nf'
 
 // --- Normalize file-based params ---
 def resolveFilePath(val) {
-        if (!val) return null
-        def f = file(val)
+	if (!val) return null
+	def f = file(val)
 	return f.exists() ? f.toAbsolutePath().toString() : file("${launchDir}/${val}").toAbsolutePath().toString()
 }
 
-workflow {
-
-	// ============================================================
-	// Spectronaut execution mode
-	// ============================================================
-	
+// --- Shared Spectronaut setup helpers ---
+def resolveSpecBin() {
 	def usingContainer = !workflow.profile.split(',').contains('host')
 
 	if (usingContainer && !params.image_path) {
-	    exit 1, "ERROR: container execution (default / '-profile container') requires 'image_path' to be set. Use '-profile host' with 'spec_bin' for native execution."
+		error "ERROR: container execution (default / '-profile container') requires 'image_path' to be set. Use '-profile host' with 'spec_bin' for native execution."
 	}
 
 	if (!usingContainer && !params.spec_bin) {
-	    exit 1, "ERROR: '-profile host' requires 'spec_bin' to be set."
+		error "ERROR: '-profile host' requires 'spec_bin' to be set."
 	}
 
-	// ============================================================
-	// Spectronaut executable
-	// ============================================================
-
-	def spec_bin
-
-	if (usingContainer) {
-
-		// This path exists INSIDE the SIF
-		spec_bin = params.spec_bin ?: '/usr/lib/spectronaut/SpectronautCMD.dll'
-
-	} else {
-
-		// This path exists on the HOST
-		spec_bin = resolveFilePath(params.spec_bin)
-	}
+	def spec_bin = usingContainer
+		? (params.spec_bin ?: '/usr/lib/spectronaut/SpectronautCMD.dll')
+		: resolveFilePath(params.spec_bin)
 
 	println "Spectronaut executable: ${spec_bin}"
+	return spec_bin
+}
 
-	// Create the log directory
-	def logDir = new File(params.log_dir)
-	if (!logDir.exists() && !logDir.mkdirs()) {
-		error "Could not create log directory: ${params.log_dir}"
-	}
-
-	//check if intermediates directory exists
-	def intermediates = new File("${params.intermediates_output}")
-	if (!intermediates.exists()) {
-			intermediates.mkdirs()
-			}
-
-	//checking if output dir exists
-	def out_dir = new File("${params.lib_output}")
-	if (!out_dir.exists()) {
-			out_dir.mkdirs()
-		}
-
-        //checking if DIA output dir exists
-        def dia_out = new File("${params.dia_output}")
-        if (!dia_out.exists()) {
-                        dia_out.mkdirs()
-                }
-
-	//checking if temporary dir exists
-	def tmp_dir = new File("${params.tmp_dir}")
-	if (!tmp_dir.exists()) {
-			tmp_dir.mkdirs()
-		}
-
-	// Required
+def resolveLicense() {
 	def license = params.license?.toString()?.trim()
 
 	if (!license) {
 		error "License must be provided in params.yaml"
 	}
 
-	// If the supplied value points to an existing file, read the first line
 	if (new File(license).exists()) {
-
 		def licenseFile = new File(license)
 
 		if (!licenseFile.isFile()) {
@@ -109,22 +64,14 @@ workflow {
 		}
 
 		println "License loaded from file: ${licenseFile}"
-
 	} else {
-
-		// Otherwise treat the supplied value as the license key itself
 		println "License provided directly as a value"
 	}
 
-	def FASTA   = resolveFilePath(params.FASTA)
-	RANDOM_SLEEP = Channel.value(file("${baseDir}/scripts/random_sleep.sh"))
+	return license
+}
 
-	// Optional (normalize only if user defined something other than null)
-	def EXT_PSAR    = (params.EXT_PSAR && !params.EXT_PSAR.contains("null")) ? resolveFilePath(params.EXT_PSAR) : ""
-	def PROP_DIA    = (params.PROP_DIA && !params.PROP_DIA.contains("null")) ? resolveFilePath(params.PROP_DIA) : ""
-	def COND_SETUP  = (params.COND_SETUP && !params.COND_SETUP.contains("null")) ? resolveFilePath(params.COND_SETUP) : ""
-
-	// Discover all *.rs report schema files inside the rs/ directory (default: ${launchDir}/rs)
+def discoverReportFiles() {
 	def rsDirPath = resolveFilePath(params.rs_dir ?: "${launchDir}/rs")
 	def rsDir = new File(rsDirPath)
 	def reportFiles = rsDir.isDirectory()
@@ -138,10 +85,99 @@ workflow {
 		log.warn "params.REPORT is no longer used; place .rs report schema files in '${rsDirPath}' instead."
 	}
 
-	if (reportFiles) {
-		log.info "Using report schema(s) from ${rsDirPath}: ${reportFiles}"
+	return [dir: rsDirPath, files: reportFiles]
+}
+
+def resolveOptionalPathInput(paramVal, paramName) {
+	if (!paramVal || paramVal.toString().contains("null")) {
+		return []
+	}
+	def resolved = resolveFilePath(paramVal.toString().trim())
+	if (!file(resolved).exists()) {
+		error "ERROR: ${paramName} file does not exist: ${resolved}"
+	}
+	return file(resolved)
+}
+
+def resolveSneFile() {
+	if (params.sne) {
+		def snePath = resolveFilePath(params.sne)
+		if (!new File(snePath).isFile()) {
+			error "ERROR: Specified --sne path does not exist or is not a file: ${snePath}"
+		}
+		return snePath
+	}
+
+	def diaOutDir = new File(params.dia_output.toString())
+	def foundSnes = []
+	if (diaOutDir.isDirectory()) {
+		diaOutDir.eachFileRecurse { f ->
+			if (f.isFile() && f.name.endsWith('.sne')) {
+				foundSnes << f.absolutePath
+			}
+		}
+	}
+	if (foundSnes.size() == 1) {
+		log.info "Auto-detected SNE file: ${foundSnes[0]}"
+		return foundSnes[0]
+	} else if (foundSnes.isEmpty()) {
+		error "ERROR: No --sne file specified and no .sne files found in ${params.dia_output}."
 	} else {
-		log.info "No .rs report schema files found in ${rsDirPath}; using default Spectronaut report settings."
+		error "ERROR: Multiple .sne files found in ${params.dia_output}. Please specify one with --sne <path/to/file.sne>:\n  ${foundSnes.join('\n  ')}"
+	}
+}
+
+workflow {
+
+	def spec_bin = resolveSpecBin()
+
+	// Create the log directory
+	def logDir = new File(params.log_dir)
+	if (!logDir.exists() && !logDir.mkdirs()) {
+		error "Could not create log directory: ${params.log_dir}"
+	}
+
+	//check if intermediates directory exists
+	def intermediates = new File("${params.intermediates_output}")
+	if (!intermediates.exists()) {
+		intermediates.mkdirs()
+	}
+
+	//checking if output dir exists
+	def out_dir = new File("${params.lib_output}")
+	if (!out_dir.exists()) {
+		out_dir.mkdirs()
+	}
+
+	//checking if DIA output dir exists
+	def dia_out = new File("${params.dia_output}")
+	if (!dia_out.exists()) {
+		dia_out.mkdirs()
+	}
+
+	//checking if temporary dir exists
+	def tmp_dir = new File("${params.tmp_dir}")
+	if (!tmp_dir.exists()) {
+		tmp_dir.mkdirs()
+	}
+
+	def license = resolveLicense()
+
+	def FASTA   = resolveFilePath(params.FASTA)
+	RANDOM_SLEEP = Channel.value(file("${baseDir}/scripts/random_sleep.sh"))
+
+	// Optional (normalize only if user defined something other than null)
+	def EXT_PSAR    = (params.EXT_PSAR && !params.EXT_PSAR.contains("null")) ? resolveFilePath(params.EXT_PSAR) : ""
+	def PROP_DIA    = (params.PROP_DIA && !params.PROP_DIA.contains("null")) ? resolveFilePath(params.PROP_DIA) : ""
+	def COND_SETUP  = (params.COND_SETUP && !params.COND_SETUP.contains("null")) ? resolveFilePath(params.COND_SETUP) : ""
+
+	// Discover all *.rs report schema files inside the rs/ directory (default: ${launchDir}/rs)
+	def rsInfo = discoverReportFiles()
+	def reportFiles = rsInfo.files
+	if (reportFiles) {
+		log.info "Using report schema(s) from ${rsInfo.dir}: ${reportFiles}"
+	} else {
+		log.info "No .rs report schema files found in ${rsInfo.dir}; using default Spectronaut report settings."
 	}
 	def REPORT_FLAGS = reportFiles.collect { "-rs \"${it}\"" }.join(' ')
 
@@ -291,6 +327,13 @@ workflow {
 	
 	println "Number of raw files: $fileCount"
 
+	def inputNormSne  = resolveOptionalPathInput(params.INPUT_NORM_SNE, 'INPUT_NORM_SNE')
+	def sampleLinking = resolveOptionalPathInput(params.SAMPLE_LINKING, 'SAMPLE_LINKING')
+
+	if ((inputNormSne || sampleLinking) && fileCount > params.max_files_for_ManageSNE) {
+		log.warn "INPUT_NORM_SNE / SAMPLE_LINKING are only supported by manageSNE (not combine). Increase max_files_for_ManageSNE or run '-entry MANAGE_SNE'."
+	}
+
 	if (fileCount > params.max_files_for_ManageSNE && REPORT_FLAGS) {
 		log.info "INFO: SNE files will be subjected to CombineSNE with Report schema input as there are more than ${params.max_files_for_ManageSNE} raw files"
 		COMBINE_SNE_REPORT(Spectronaut, SN_license, FASTA, merged_input, PROP_DIA, REPORT_FLAGS)
@@ -300,7 +343,71 @@ workflow {
 	
         } else {
 		log.info "INFO: Executing ManageSNE to merge all SNEs to a single SNE file"
-		MERGE_SNE(Spectronaut, SN_license, merged_input, PROP_DIA ?: "", REPORT_FLAGS, COND_SETUP ?: "")
+		MERGE_SNE(Spectronaut, SN_license, merged_input, PROP_DIA ?: "", REPORT_FLAGS, COND_SETUP ?: "", inputNormSne, sampleLinking, params.dia_output)
 	}
+}
+
+// ============================================================
+// Standalone manageSNE execution (separate from ./rs/ reporting):
+//   Apply PROP_DIA (-s), COND_SETUP (-con), INPUT_NORM_SNE (--inputNormalizationSNE),
+//   and/or SAMPLE_LINKING (--sampleLinking) to an existing .sne file.
+//   nextflow run main.nf -entry MANAGE_SNE -params-file params.yaml --sne path/to/file.sne
+// ============================================================
+workflow MANAGE_SNE {
+
+	def spec_bin = resolveSpecBin()
+	def license  = resolveLicense()
+
+	[params.log_dir, params.tmp_dir, params.manage_sne_output].each { dirPath ->
+		def d = new File(dirPath.toString())
+		if (!d.exists() && !d.mkdirs()) {
+			error "Could not create directory: ${dirPath}"
+		}
+	}
+
+	def snePath       = resolveSneFile()
+	def PROP_DIA      = (params.PROP_DIA && !params.PROP_DIA.contains("null")) ? resolveFilePath(params.PROP_DIA) : ""
+	def COND_SETUP    = (params.COND_SETUP && !params.COND_SETUP.contains("null")) ? resolveFilePath(params.COND_SETUP) : ""
+	def inputNormSne  = resolveOptionalPathInput(params.INPUT_NORM_SNE, 'INPUT_NORM_SNE')
+	def sampleLinking = resolveOptionalPathInput(params.SAMPLE_LINKING, 'SAMPLE_LINKING')
+
+	log.info "Running manageSNE on .sne file: ${snePath}"
+	def Spectronaut = Channel.value(spec_bin)
+	def SN_license  = Channel.value(license)
+	def sne_ch      = Channel.fromPath(snePath, checkIfExists: true)
+
+	MANAGE_SNE_PROCESS(Spectronaut, SN_license, sne_ch, PROP_DIA, COND_SETUP, inputNormSne, sampleLinking, params.manage_sne_output)
+}
+
+// ============================================================
+// Standalone report generation (separate from manageSNE post-processing):
+//   Export report(s) from an existing .sne file using all *.rs schemas in ./rs/.
+//   nextflow run main.nf -entry REPORT -params-file params.yaml --sne path/to/file.sne
+// ============================================================
+workflow REPORT {
+
+	def spec_bin = resolveSpecBin()
+	def license  = resolveLicense()
+
+	[params.log_dir, params.tmp_dir, params.report_output].each { dirPath ->
+		def d = new File(dirPath.toString())
+		if (!d.exists() && !d.mkdirs()) {
+			error "Could not create directory: ${dirPath}"
+		}
+	}
+
+	def snePath = resolveSneFile()
+	def rsInfo  = discoverReportFiles()
+	if (!rsInfo.files) {
+		error "ERROR: No .rs report schema files found in ${rsInfo.dir}. Place one or more .rs files in '${rsInfo.dir}'."
+	}
+
+	log.info "Exporting report(s) from ${snePath} using schemas in ${rsInfo.dir}: ${rsInfo.files}"
+	def Spectronaut = Channel.value(spec_bin)
+	def SN_license  = Channel.value(license)
+	def sne_ch      = Channel.fromPath(snePath, checkIfExists: true)
+	def rs_ch       = Channel.value(rsInfo.files.collect { file(it) })
+
+	EXPORT_REPORT(Spectronaut, SN_license, sne_ch, rs_ch, params.report_output)
 }
 

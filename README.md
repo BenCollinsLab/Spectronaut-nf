@@ -107,6 +107,8 @@ Define or modify all DIA search-related inputs in `params.yaml`:
 | `excludePattern` | Exclude raw files by name pattern (e.g., "pooled" will skip files containing "pooled") |
 | `COND_SETUP` | TSV file specifying experimental condition/sample grouping metadata |
 | `rs_dir` | Directory containing Spectronaut report schema templates (`.rs` files) to export automatically (Default: `./rs/`). All `.rs` files found in this directory are passed via `-rs`. |
+| `INPUT_NORM_SNE` | Optional reference `.sne` file for PTM Stoichiometry input normalization (`manageSNE --inputNormalizationSNE`; requires PTM Localization enabled in settings). |
+| `SAMPLE_LINKING` | Optional sample linking file linking runs from `INPUT_NORM_SNE` (`manageSNE --sampleLinking`). |
 | `PROP_DIA` | Optional custom Spectronaut search parameters file (.prop) for advanced search configuration |
 | `EXT_PSAR` | External Spectronaut result file (.psar) to use as input for DIA search |
 | `max_files_for_ManageSNE` | Maximum number of SNE result files threshold for manage SNE process execution. If the total number of raw files exceeds this cutoff, the pipeline will execute combineSNE process instead. Default: 150 (adjust based on available HPC/Cloud resources for large-scale SNE file merging) |
@@ -144,6 +146,31 @@ nextflow -bg run /path/to/main.nf \
          -resume >> nextflow_cmd.log
 ```
 When users `-resume` in their command, Nextflow automatically resumes the search from previously completed tasks (Cached).
+
+## Standalone Post-Processing & Reporting
+
+### 1. Standalone `manageSNE` (`-entry MANAGE_SNE`)
+Run `manageSNE` on an existing `.sne` file (separate from `./rs/` report export) to apply a `.prop` settings file (`PROP_DIA`), condition setup (`COND_SETUP`), or PTM input normalization (`INPUT_NORM_SNE` + `SAMPLE_LINKING`):
+```bash
+nextflow -bg run /path/to/main.nf \
+         -entry MANAGE_SNE \
+         -params-file /path/to/params.yaml \
+         --sne /path/to/ptm_experiment.sne \
+         --INPUT_NORM_SNE /path/to/proteome_input.sne \
+         --SAMPLE_LINKING /path/to/SampleLinking.tsv >> nextflow_cmd.log
+```
+* Outputs are written to `out_manage_sne/` (override with `--manage_sne_output <dir>`).
+
+### 2. Standalone Report Generation (`-entry REPORT`)
+Export reports from an existing `.sne` file using all `*.rs` schemas in `./rs/` (override directory with `--rs_dir <dir>`):
+```bash
+nextflow -bg run /path/to/main.nf \
+         -entry REPORT \
+         -params-file /path/to/params.yaml \
+         --sne /path/to/experiment.sne >> nextflow_cmd.log
+```
+* Outputs are written to `out_reports/` (override with `--report_output <dir>`).
+* For both entry points, if `--sne` is omitted and `out_dia/` contains a single `.sne` file, it is auto-detected.
 
 ## Output
 | Output Folder | Description |
