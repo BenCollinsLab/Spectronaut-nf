@@ -133,15 +133,13 @@ This will be followed by setting up process-specific partition requirements such
 ## Running Spectronaut-nf
 ```
 nextflow -bg run /path/to/main.nf \
-         -profile container \
          -params-file /path/to/params.yaml >> nextflow_cmd.log
 ```
-> Note: If users want to run Spectronaut in its native format (i.e., SpectronautCMD.dll) without containerizing it, set ```-profile host```
+> Note: Containerized execution (`-profile container`) is the default. Passing `-profile container` explicitly also works. If users want to run Spectronaut in its native format (i.e., SpectronautCMD.dll) without containerizing it, set `-profile host`.
 
 ## Resume Failed Runs
 ```
 nextflow -bg run /path/to/main.nf \
-         -profile container \
          -params-file /path/to/params.yaml \
          -resume >> nextflow_cmd.log
 ```

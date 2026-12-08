@@ -27,14 +27,14 @@ workflow {
 	// Spectronaut execution mode
 	// ============================================================
 	
-	def usingContainer = workflow.profile.contains('container')
-	
+	def usingContainer = !workflow.profile.split(',').contains('host')
+
 	if (usingContainer && !params.image_path) {
-	    exit 1, "ERROR: '-profile container' requires 'image_path' to be set."
+	    exit 1, "ERROR: container execution (default / '-profile container') requires 'image_path' to be set. Use '-profile host' with 'spec_bin' for native execution."
 	}
-	
+
 	if (!usingContainer && !params.spec_bin) {
-	    exit 1, "ERROR: running without '-profile container' requires 'spec_bin' to be set."
+	    exit 1, "ERROR: '-profile host' requires 'spec_bin' to be set."
 	}
 
 	// ============================================================
