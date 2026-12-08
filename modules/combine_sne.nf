@@ -51,8 +51,8 @@ process COMBINE_SNE_REPORT {
         val LICENSE                // Second input: license key
 	val FASTA
         path sne_files
-	val REPORT
 	val PROP_DIA
+	val REPORT
 
         script:
         """

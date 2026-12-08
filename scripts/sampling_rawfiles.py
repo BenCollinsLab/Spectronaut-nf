@@ -14,16 +14,15 @@ def parse_rawfiles(directory):
     if not os.path.isdir(directory):
         raise ValueError(f"{directory} is not a valid directory.")
     	
-    rawfile_types = {"raw":"Thermo","wiff":"Sciex","mzML":"Open Source","d":"Bruker"}
+    rawfile_types = {"raw": "Thermo", "wiff": "Sciex", "mzml": "Open Source", "d": "Bruker"}
     rawfiles = []
     for f in os.listdir(directory):
-        if os.path.isfile(os.path.join(directory, f)):
-            if f.split(".")[-1] in rawfile_types:
-                rawfiles.append(os.path.join(directory, f))
-        
-        if os.path.isdir(os.path.join(directory, f)):
-            if f.split(".")[-1] in rawfile_types:
-                rawfiles.append(os.path.join(directory, f))
+        if "." not in f:
+            continue
+        full_path = os.path.join(directory, f)
+        ext = f.rsplit(".", 1)[-1].lower()
+        if (os.path.isfile(full_path) or os.path.isdir(full_path)) and ext in rawfile_types:
+            rawfiles.append(full_path)
     
     return rawfiles
 		

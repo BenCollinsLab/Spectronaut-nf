@@ -226,41 +226,36 @@ workflow {
 	kit_file_value = kit_file.first()
 	
 	rawfiles_for_dia = Channel.fromPath("${params.rawfile_dir}/*.{d,raw,RAW,wiff,mzML}", type: 'any', checkIfExists: true, glob: true)
-		.ifEmpty { error "Cannot find any Bruker rawfile on ${params.rawfile_dir}"}
-	rawfiles_for_dia.set { rawfiles_for_dia_mapped }
-	
+		.ifEmpty { error "Cannot find any rawfiles in ${params.rawfile_dir}" }
+
 	// Check if excludePattern is defined and filter rawfiles accordingly
 	if (params.excludePattern) {
 		log.info "Exclude pattern defined: '${params.excludePattern}'"
-		filtered_rawfiles = rawfiles_for_dia.filter { !it.contains(params.excludePattern) }
-		.ifEmpty 
-		{ println "No rawfiles matched the exclude pattern. Using all rawfiles."
-		return rawfiles_for_dia
-		}
-		// filtered_rawfiles.subscribe { println "Filtered rawfile: $it" }
+		filtered_rawfiles = rawfiles_for_dia
+			.filter { rawfile -> !rawfile.name.contains(params.excludePattern) }
+			.ifEmpty { error "All rawfiles in ${params.rawfile_dir} were excluded by excludePattern '${params.excludePattern}'." }
 	} else {
 		log.info "Exclude pattern not defined. Considering all rawfiles."
 		filtered_rawfiles = rawfiles_for_dia
 	}
-	
-	
+
+
 	if (batchSize > 1) {
 		batchSize_dia = batchSize * 2
-		rawfile_batches_dia = rawfiles_for_dia
-			.filter { rawfile -> !params.excludePattern || !rawfile.toString().contains(params.excludePattern) }
+		rawfile_batches_dia = filtered_rawfiles
 			.buffer(size: batchSize_dia, remainder: true)
 
-		rawfile_batches_dia.view { batch -> "DIA BATCH (${batch.size()} files): ${batch}"}
-                
-		log.info "Processing raw files in batches of ${batchSize_dia}"
-                
-                dia_output = WORKFLOW_DIA_BATCH(Spectronaut, SN_license, FASTA, kit_file_value, rawfile_batches_dia, EXT_PSAR ?: "", PROP_DIA ?: "", RANDOM_SLEEP)
+		rawfile_batches_dia.view { batch -> "DIA BATCH (${batch.size()} files): ${batch}" }
 
-        } else {
-                log.info "Processing raw files individually (batch size = 1)"
-                filtered_rawfiles.subscribe { println "Processing Mapped rawfile: $it for DIA search" }
-                dia_output = WORKFLOW_DIA(Spectronaut, SN_license, FASTA, kit_file_value, filtered_rawfiles, EXT_PSAR ?: "", PROP_DIA ?: "", RANDOM_SLEEP)
-        }
+		log.info "Processing raw files in batches of ${batchSize_dia}"
+
+		dia_output = WORKFLOW_DIA_BATCH(Spectronaut, SN_license, FASTA, kit_file_value, rawfile_batches_dia, EXT_PSAR ?: "", PROP_DIA ?: "", RANDOM_SLEEP)
+
+	} else {
+		log.info "Processing raw files individually (batch size = 1)"
+		filtered_rawfiles.subscribe { println "Processing Mapped rawfile: $it for DIA search" }
+		dia_output = WORKFLOW_DIA(Spectronaut, SN_license, FASTA, kit_file_value, filtered_rawfiles, EXT_PSAR ?: "", PROP_DIA ?: "", RANDOM_SLEEP)
+	}
 	
 	
 	dia_output.view { "DIA Output: $it" }
