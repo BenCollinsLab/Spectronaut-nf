@@ -248,12 +248,11 @@ For HPC systems supporting Apptainer/Singularity, users can prepare a container 
 
 This approach packages the software environment into a single `.sif` image that can be stored in a shared directory and executed on compatible compute nodes.
 
-Follow the instructions in the [Spectronaut Container Setup Guide](Container/container_README_updated.md) to:
+Follow the instructions in the [Spectronaut Container Setup Guide](Container/README.md) to:
 
-1. Obtain the Spectronaut installer from an authorised source.
-2. Build a Docker image containing Spectronaut and its required dependencies.
-3. Convert the Docker image into an Apptainer/Singularity image.
-4. Test the image and verify that the Spectronaut command-line application starts correctly.
+1. Build the `.sif` directly on your HPC using `Container/build_spectronaut_sif.sh <version>`, or build via Docker and convert to an Apptainer `.sif` image.
+2. Verify that `.NET` and `SpectronautCMD.dll` start correctly inside the container.
+3. Optionally import a custom modification repository (`--mod-repo`).
 
 After creating the image, copy it to a persistent location accessible to the compute nodes. For example:
 
