@@ -49,7 +49,7 @@ BIOGNOSYS_BASE_URL="${BIOGNOSYS_BASE_URL:-https://files.biognosys.com/058_Spectr
 # preinstalled — avoids downloading dotnet-sdk-8.0 via apt-get)
 BASE_IMAGE="${BASE_IMAGE:-mcr.microsoft.com/dotnet/aspnet:8.0-jammy}"
 
-# Optional path to a custom Spectronaut modification repository to import afte
+# Optional path to a custom Spectronaut modification repository to import after
 # building (writes into $HOME/.config, which Nextflow bind-mounts at runtime).
 MOD_REPOSITORY="${MOD_REPOSITORY:-}"
 
@@ -91,7 +91,7 @@ Environment overrides (for porting to other HPC clusters):
 Examples:
   $(basename "$0") 21.0.260602.94842
   $(basename "$0") 21.0.260602.94842 --mod-repo /path/to/modRepository --force
-  APPTAINER_MODULE="" VERIFY_CMD_PREFIX="" $(basename "$0") 21.0.260602.94842 --output-base ./Containe
+  APPTAINER_MODULE="" VERIFY_CMD_PREFIX="" $(basename "$0") 21.0.260602.94842 --output-base ./Container
 EOF
 }
 
@@ -242,7 +242,7 @@ cleanup() {
 trap cleanup EXIT
 
 # ==============================================================================
-# Obtain Spectronaut .deb installe
+# Obtain Spectronaut .deb installer
 # ==============================================================================
 
 STAGED_DEB="${WORK_TMP}/${DEB_FILENAME}"
@@ -278,7 +278,7 @@ fi
 DEF_FILE="${WORK_TMP}/spectronaut_${VERSION}.def"
 
 cat > "$DEF_FILE" <<EOF
-Bootstrap: docke
+Bootstrap: docker
 From: ${BASE_IMAGE}
 
 %files

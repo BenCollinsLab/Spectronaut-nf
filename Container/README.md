@@ -1,4 +1,4 @@
-# Spectronaut Containe
+# Spectronaut Container
 
 This directory contains the files required to build a **Spectronaut Apptainer/Singularity container** (`.sif`) for use with `Spectronaut-nf`.
 
@@ -88,7 +88,7 @@ Run `./Container/build_spectronaut_sif.sh --help` for the full list of options.
 Place the `Spectronaut_*.deb` installer in `Container/` and build directly:
 
 ```bash
-cd Containe
+cd Container
 apptainer build --force spectronaut.sif spectronaut.def
 ```
 
@@ -103,7 +103,7 @@ If you prefer to build locally with Docker and transfer the image to an HPC:
 
 1. Place `Spectronaut_<version>.deb` in `Container/` and build the Docker image:
    ```bash
-   cd Containe
+   cd Container
    docker build -t spectronaut:<version> .
    ```
 
@@ -121,7 +121,7 @@ If you prefer to build locally with Docker and transfer the image to an HPC:
 
 4. Convert the archive to an Apptainer `.sif` on the HPC:
    ```bash
-   apptainer build --force spectronaut_<version>.sif docker-archive:spectronaut_<version>.ta
+   apptainer build --force spectronaut_<version>.sif docker-archive:spectronaut_<version>.tar
    ```
    *(If Docker and Apptainer are on the same machine, you can convert directly with `apptainer build --force spectronaut_<version>.sif docker-daemon:spectronaut:<version>`.)*
 
