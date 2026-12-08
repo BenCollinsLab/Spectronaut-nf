@@ -1,8 +1,10 @@
-# Proprietary installers, container images, and licenses
+# Proprietary installers, container images, custom mod repositories, and licenses
 *.sif
 *.deb
 *.tar
 Container/[0-9]*/
+Container/*modRepository*
+Container/**/*modRepository*
 
 # Nextflow runtime artifacts
 .nextflow*
