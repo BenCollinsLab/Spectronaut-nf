@@ -52,7 +52,7 @@ process COMBINE_SNE_REPORT {
 	val FASTA
         path sne_files
 	val PROP_DIA
-	val REPORT
+	val REPORT_FLAGS
 
         script:
         """
@@ -79,9 +79,9 @@ process COMBINE_SNE_REPORT {
 	-d ${params.dia_output} \
 	-o ${params.dia_output} \
 	-n ${params.JOB_NAME} \
-	-fasta ${FASTA}\
+	-fasta ${FASTA} \
 	${PROP_DIA ? "-s ${PROP_DIA}" : ""} \
-	-rs ${REPORT}
+	${REPORT_FLAGS}
 
         """
 }

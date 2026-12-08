@@ -106,7 +106,7 @@ Define or modify all DIA search-related inputs in `params.yaml`:
 | `batch_size` | Number of raw files to group together for each library generation process (i.e., task). Default: 1 (individual files processed separately via Pulsar) |
 | `excludePattern` | Exclude raw files by name pattern (e.g., "pooled" will skip files containing "pooled") |
 | `COND_SETUP` | TSV file specifying experimental condition/sample grouping metadata |
-| `REPORT` | Spectronaut report template (.rs file) to customize output report columns and format |
+| `rs_dir` | Directory containing Spectronaut report schema templates (`.rs` files) to export automatically (Default: `./rs/`). All `.rs` files found in this directory are passed via `-rs`. |
 | `PROP_DIA` | Optional custom Spectronaut search parameters file (.prop) for advanced search configuration |
 | `EXT_PSAR` | External Spectronaut result file (.psar) to use as input for DIA search |
 | `max_files_for_ManageSNE` | Maximum number of SNE result files threshold for manage SNE process execution. If the total number of raw files exceeds this cutoff, the pipeline will execute combineSNE process instead. Default: 150 (adjust based on available HPC/Cloud resources for large-scale SNE file merging) |

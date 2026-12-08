@@ -123,7 +123,27 @@ workflow {
 	def EXT_PSAR    = (params.EXT_PSAR && !params.EXT_PSAR.contains("null")) ? resolveFilePath(params.EXT_PSAR) : ""
 	def PROP_DIA    = (params.PROP_DIA && !params.PROP_DIA.contains("null")) ? resolveFilePath(params.PROP_DIA) : ""
 	def COND_SETUP  = (params.COND_SETUP && !params.COND_SETUP.contains("null")) ? resolveFilePath(params.COND_SETUP) : ""
-	def REPORT = (params.REPORT && !params.REPORT.contains("null")) ? resolveFilePath(params.REPORT) : ""
+
+	// Discover all *.rs report schema files inside the rs/ directory (default: ${launchDir}/rs)
+	def rsDirPath = resolveFilePath(params.rs_dir ?: "${launchDir}/rs")
+	def rsDir = new File(rsDirPath)
+	def reportFiles = rsDir.isDirectory()
+		? (rsDir.listFiles()
+			?.findAll { it.isFile() && it.name.endsWith('.rs') }
+			?.sort { it.name }
+			?.collect { it.absolutePath } ?: [])
+		: []
+
+	if (params.containsKey('REPORT') && params.REPORT && !params.REPORT.toString().contains("null")) {
+		log.warn "params.REPORT is no longer used; place .rs report schema files in '${rsDirPath}' instead."
+	}
+
+	if (reportFiles) {
+		log.info "Using report schema(s) from ${rsDirPath}: ${reportFiles}"
+	} else {
+		log.info "No .rs report schema files found in ${rsDirPath}; using default Spectronaut report settings."
+	}
+	def REPORT_FLAGS = reportFiles.collect { "-rs \"${it}\"" }.join(' ')
 
 	log.info "Pipeline Name: ${workflow.manifest.name}"
 	log.info "Author: ${workflow.manifest.author}"
@@ -271,16 +291,16 @@ workflow {
 	
 	println "Number of raw files: $fileCount"
 
-	if (fileCount > params.max_files_for_ManageSNE && REPORT) {
+	if (fileCount > params.max_files_for_ManageSNE && REPORT_FLAGS) {
 		log.info "INFO: SNE files will be subjected to CombineSNE with Report schema input as there are more than ${params.max_files_for_ManageSNE} raw files"
-		COMBINE_SNE_REPORT(Spectronaut, SN_license, FASTA, merged_input, PROP_DIA, REPORT)
+		COMBINE_SNE_REPORT(Spectronaut, SN_license, FASTA, merged_input, PROP_DIA, REPORT_FLAGS)
 	} else if (fileCount > params.max_files_for_ManageSNE) {
 		log.info "INFO: SNE files will be subjected to CombineSNE as there are more than ${params.max_files_for_ManageSNE} raw files"
 		COMBINE_SNE(Spectronaut, SN_license, FASTA, merged_input, PROP_DIA)
 	
         } else {
 		log.info "INFO: Executing ManageSNE to merge all SNEs to a single SNE file"
-		MERGE_SNE(Spectronaut, SN_license, merged_input, PROP_DIA ?: "", REPORT ?: "", COND_SETUP ?: "")
+		MERGE_SNE(Spectronaut, SN_license, merged_input, PROP_DIA ?: "", REPORT_FLAGS, COND_SETUP ?: "")
 	}
 }
 

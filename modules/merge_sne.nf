@@ -9,7 +9,7 @@ process MERGE_SNE {
 	val LICENSE                // Second input: license key
 	path sne_files
 	val PROP_DIA
-	val REPORT
+	val REPORT_FLAGS
 	val COND_SETUP
 
 	script:
@@ -34,9 +34,9 @@ process MERGE_SNE {
 	-d sne_staging \
 	-o ${params.dia_output} \
 	-n ${params.JOB_NAME} \
-	${params.PROP_SEARCH ?: ''}\
-	${COND_SETUP ? "-con ${COND_SETUP}" : ""}\
-	${REPORT ? "-rs ${REPORT}" : ""}\
+	${params.PROP_SEARCH ?: ''} \
+	${COND_SETUP ? "-con ${COND_SETUP}" : ""} \
+	${REPORT_FLAGS ?: ""} \
 	${PROP_DIA ? "-s ${PROP_DIA}" : ""}
 
 	"""
