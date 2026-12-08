@@ -357,6 +357,10 @@ fi
 
 echo "Build complete: ${SIF_PATH}"
 
+# Reset TMPDIR variables so compute nodes (via srun) use their own local /tmp
+# instead of the login-node-specific build temp directory.
+unset APPTAINER_TMPDIR SINGULARITY_TMPDIR
+
 # ==============================================================================
 # Helper for compute-node execution (verification & mod repository import)
 # ==============================================================================
@@ -379,50 +383,54 @@ run_in_exec_env() {
 }
 
 # ==============================================================================
-# Verify SIF image
+# Post-build verification & optional modification repository import
+# (combined into a single container invocation to avoid repeated SIF unpacking)
 # ==============================================================================
 
-if [[ "$SKIP_VERIFY" != true ]]; then
-    echo "Verifying container image..."
-
-    run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" dotnet --list-runtimes
-    run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" ls -lh /usr/lib/spectronaut/SpectronautCMD.dll
-
-    # SpectronautCMD.dll prints a license notice (and may exit non-zero) when unactivated
-    set +e
-    SN_OUT="$(run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" dotnet /usr/lib/spectronaut/SpectronautCMD.dll 2>&1)"
-    SN_RC=$?
-    set -e
-    echo "$SN_OUT"
-    if [[ $SN_RC -ne 0 ]] && ! grep -qi "license" <<< "$SN_OUT"; then
-        echo "WARNING: SpectronautCMD.dll exited with code ${SN_RC} without expected license prompt." >&2
-    else
-        echo "Verification succeeded: SpectronautCMD.dll started cleanly."
-    fi
-fi
-
-# ==============================================================================
-# Optional: Import custom modification repository
-# ==============================================================================
-
+EXEC_BINDS=()
+MOD_REPO_ABS=""
 if [[ -n "$MOD_REPOSITORY" ]]; then
-    if [[ ! -e "$MOD_REPOSITORY" ]]; then
-        echo "ERROR: Modification repository path not found: ${MOD_REPOSITORY}" >&2
-        exit 1
-    fi
-
     MOD_REPO_ABS="$(readlink -f "$MOD_REPOSITORY")"
     MOD_REPO_PARENT="$(dirname "$MOD_REPO_ABS")"
     mkdir -p "${HOME}/.config"
+    EXEC_BINDS+=(--bind "${MOD_REPO_PARENT}:${MOD_REPO_PARENT}" --bind "${HOME}/.config:${HOME}/.config")
+fi
 
-    echo "Importing custom modification repository: ${MOD_REPO_ABS}"
-    run_in_exec_env "$CONTAINER_CMD" exec \
-        --bind "${MOD_REPO_PARENT}:${MOD_REPO_PARENT}" \
-        --bind "${HOME}/.config:${HOME}/.config" \
-        "$SIF_PATH" \
-        dotnet /usr/lib/spectronaut/SpectronautCMD.dll --importModRepository "$MOD_REPO_ABS"
+if [[ "$SKIP_VERIFY" != true || -n "$MOD_REPO_ABS" ]]; then
+    echo "Running post-build checks inside container..."
 
-    echo "Custom modification repository imported into ${HOME}/.config"
+    POST_CMD="set -e"
+    if [[ "$SKIP_VERIFY" != true ]]; then
+        POST_CMD+="
+echo '--- .NET runtimes ---'
+dotnet --list-runtimes
+echo '--- Spectronaut executable ---'
+ls -lh /usr/lib/spectronaut/SpectronautCMD.dll
+echo '--- Spectronaut startup check ---'
+set +e
+SN_OUT=\$(dotnet /usr/lib/spectronaut/SpectronautCMD.dll 2>&1)
+SN_RC=\$?
+set -e
+echo \"\$SN_OUT\"
+if [ \$SN_RC -ne 0 ] && ! echo \"\$SN_OUT\" | grep -qi 'license'; then
+    echo \"WARNING: SpectronautCMD.dll exited with code \$SN_RC without expected license prompt.\" >&2
+else
+    echo 'Verification succeeded: SpectronautCMD.dll started cleanly.'
+fi"
+    fi
+
+    if [[ -n "$MOD_REPO_ABS" ]]; then
+        POST_CMD+="
+echo '--- Importing custom modification repository ---'
+dotnet /usr/lib/spectronaut/SpectronautCMD.dll --importModRepository '${MOD_REPO_ABS}'
+echo 'Custom modification repository imported into ${HOME}/.config'"
+    fi
+
+    if [[ ${#EXEC_BINDS[@]} -gt 0 ]]; then
+        run_in_exec_env "$CONTAINER_CMD" exec "${EXEC_BINDS[@]}" "$SIF_PATH" /bin/bash -c "$POST_CMD"
+    else
+        run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" /bin/bash -c "$POST_CMD"
+    fi
 fi
 
 cat <<EOF
