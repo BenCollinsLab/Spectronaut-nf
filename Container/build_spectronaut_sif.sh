@@ -45,10 +45,11 @@ OUTPUT_CHMOD="${OUTPUT_CHMOD:-a+rX}"
 # Final URL format: ${BIOGNOSYS_BASE_URL}/SN<major>/Spectronaut_<version>.deb
 BIOGNOSYS_BASE_URL="${BIOGNOSYS_BASE_URL:-https://files.biognosys.com/058_Spectronaut/Installer}"
 
-# Base OCI/Docker image providing Ubuntu 22.04 + .NET 8
-BASE_IMAGE="${BASE_IMAGE:-mcr.microsoft.com/dotnet/sdk:8.0-jammy}"
+# Base OCI/Docker image (Ubuntu 22.04 with .NET 8 runtime & ASP.NET Core runtime
+# preinstalled — avoids downloading dotnet-sdk-8.0 via apt-get)
+BASE_IMAGE="${BASE_IMAGE:-mcr.microsoft.com/dotnet/aspnet:8.0-jammy}"
 
-# Optional path to a custom Spectronaut modification repository to import after
+# Optional path to a custom Spectronaut modification repository to import afte
 # building (writes into $HOME/.config, which Nextflow bind-mounts at runtime).
 MOD_REPOSITORY="${MOD_REPOSITORY:-}"
 
@@ -90,7 +91,7 @@ Environment overrides (for porting to other HPC clusters):
 Examples:
   $(basename "$0") 21.0.260602.94842
   $(basename "$0") 21.0.260602.94842 --mod-repo /path/to/modRepository --force
-  APPTAINER_MODULE="" VERIFY_CMD_PREFIX="" $(basename "$0") 21.0.260602.94842 --output-base ./Container
+  APPTAINER_MODULE="" VERIFY_CMD_PREFIX="" $(basename "$0") 21.0.260602.94842 --output-base ./Containe
 EOF
 }
 
@@ -241,7 +242,7 @@ cleanup() {
 trap cleanup EXIT
 
 # ==============================================================================
-# Obtain Spectronaut .deb installer
+# Obtain Spectronaut .deb installe
 # ==============================================================================
 
 STAGED_DEB="${WORK_TMP}/${DEB_FILENAME}"
@@ -277,7 +278,7 @@ fi
 DEF_FILE="${WORK_TMP}/spectronaut_${VERSION}.def"
 
 cat > "$DEF_FILE" <<EOF
-Bootstrap: docker
+Bootstrap: docke
 From: ${BASE_IMAGE}
 
 %files
@@ -292,14 +293,26 @@ From: ${BASE_IMAGE}
     APT_OPTS="-o APT::Sandbox::User=root"
 
     apt-get \$APT_OPTS update
-    apt-get \$APT_OPTS install -y --no-install-recommends libgomp1
+    apt-get \$APT_OPTS install -y --no-install-recommends libgomp1 libnuma1
 
-    # Install Spectronaut .deb; fall back to dpkg --force-depends if the .deb
-    # declares a dotnet-* apt package already provided by the Microsoft base image.
-    if ! apt-get \$APT_OPTS install -y --no-install-recommends "/opt/${DEB_FILENAME}"; then
-        echo "INFO: apt-get could not resolve .deb dependencies directly; installing with dpkg --force-depends (runtime provided by base image)."
-        dpkg --force-depends -i "/opt/${DEB_FILENAME}"
+    # Extract Spectronaut files directly with --no-same-owner (the Biognosys .deb
+    # stores non-root ownership on entries like ./bin/spectronaut, which fails
+    # with EINVAL in single-UID root-mapped namespaces) while preserving Ubuntu
+    # 22.04 directory symlinks (/bin -> usr/bin). .NET 8 is already provided by
+    # the base image.
+    dpkg-deb --fsys-tarfile "/opt/${DEB_FILENAME}" | tar -x --no-same-owner --keep-directory-symlink -C /
+
+    # Run package postinst script if present
+    mkdir -p /tmp/sn_ctrl
+    dpkg-deb -e "/opt/${DEB_FILENAME}" /tmp/sn_ctrl
+    if [ -f /tmp/sn_ctrl/postinst ]; then
+        chmod +x /tmp/sn_ctrl/postinst
+        /tmp/sn_ctrl/postinst configure || true
     fi
+    rm -rf /tmp/sn_ctrl
+
+    chmod -R a+rX /usr/lib/spectronaut
+    [ -f /usr/bin/spectronaut ] && chmod a+rx /usr/bin/spectronaut || true
 
     rm -f "/opt/${DEB_FILENAME}"
     apt-get \$APT_OPTS clean
@@ -372,7 +385,7 @@ run_in_exec_env() {
 if [[ "$SKIP_VERIFY" != true ]]; then
     echo "Verifying container image..."
 
-    run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" dotnet --version
+    run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" dotnet --list-runtimes
     run_in_exec_env "$CONTAINER_CMD" exec "$SIF_PATH" ls -lh /usr/lib/spectronaut/SpectronautCMD.dll
 
     # SpectronautCMD.dll prints a license notice (and may exit non-zero) when unactivated

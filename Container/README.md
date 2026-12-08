@@ -1,4 +1,4 @@
-# Spectronaut Container
+# Spectronaut Containe
 
 This directory contains the files required to build a **Spectronaut Apptainer/Singularity container** (`.sif`) for use with `Spectronaut-nf`.
 
@@ -18,7 +18,7 @@ Container/
 
 ## Option 1 (Recommended on HPC): Automated Build Script
 
-`build_spectronaut_sif.sh` builds a versioned `.sif` image directly on an HPC cluster without requiring root, Docker, or WSL2. It uses Microsoft's official Ubuntu 22.04 + .NET 8 base image and disables `apt`'s `_apt` privilege drop (`-o APT::Sandbox::User=root`) so builds succeed inside unprivileged Apptainer root-mapped namespaces.
+`build_spectronaut_sif.sh` builds a versioned `.sif` image directly on an HPC cluster without requiring root, Docker, or WSL2. It starts from Microsoft's `mcr.microsoft.com/dotnet/aspnet:8.0-jammy` base image (Ubuntu 22.04 + `.NET 8` runtime already built in, avoiding `apt-get` downloads of `.NET`), installs `libgomp1` and `libnuma1` with `apt-get -o APT::Sandbox::User=root`, and unpacks `Spectronaut_<version>.deb` with `tar --no-same-owner --keep-directory-symlink` so builds succeed inside unprivileged Apptainer root-mapped namespaces.
 
 ### Usage
 
@@ -88,7 +88,7 @@ Run `./Container/build_spectronaut_sif.sh --help` for the full list of options.
 Place the `Spectronaut_*.deb` installer in `Container/` and build directly:
 
 ```bash
-cd Container
+cd Containe
 apptainer build --force spectronaut.sif spectronaut.def
 ```
 
@@ -103,7 +103,7 @@ If you prefer to build locally with Docker and transfer the image to an HPC:
 
 1. Place `Spectronaut_<version>.deb` in `Container/` and build the Docker image:
    ```bash
-   cd Container
+   cd Containe
    docker build -t spectronaut:<version> .
    ```
 
@@ -121,7 +121,7 @@ If you prefer to build locally with Docker and transfer the image to an HPC:
 
 4. Convert the archive to an Apptainer `.sif` on the HPC:
    ```bash
-   apptainer build --force spectronaut_<version>.sif docker-archive:spectronaut_<version>.tar
+   apptainer build --force spectronaut_<version>.sif docker-archive:spectronaut_<version>.ta
    ```
    *(If Docker and Apptainer are on the same machine, you can convert directly with `apptainer build --force spectronaut_<version>.sif docker-daemon:spectronaut:<version>`.)*
 
@@ -131,7 +131,7 @@ If you prefer to build locally with Docker and transfer the image to an HPC:
 
 ```bash
 # Check .NET runtime
-apptainer exec spectronaut_<version>.sif dotnet --version
+apptainer exec spectronaut_<version>.sif dotnet --list-runtimes
 
 # Check Spectronaut executable
 apptainer exec spectronaut_<version>.sif ls -lh /usr/lib/spectronaut/SpectronautCMD.dll
