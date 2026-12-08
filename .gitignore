@@ -1,0 +1,15 @@
+# Proprietary installers, container images, and licenses
+*.sif
+*.deb
+*.tar
+Container/[0-9]*/
+
+# Nextflow runtime artifacts
+.nextflow*
+work/
+logs/
+intermediates/
+out_lib/
+out_dia/
+tmp/
+nextflow_cmd.log
