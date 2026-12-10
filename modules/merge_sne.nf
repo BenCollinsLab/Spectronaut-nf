@@ -56,12 +56,16 @@ process MANAGE_SNE_PROCESS {
 	val LICENSE                // License key
 	path sne_file
 	val PROP_DIA
+	path rs_files
 	val COND_SETUP
 	path input_norm_sne, stageAs: 'input_norm/*'
 	path sample_linking, stageAs: 'sample_linking/*'
 	val output_dir
 
 	script:
+	def reportFlags = rs_files
+		? (rs_files instanceof List ? rs_files : [rs_files]).collect { "-rs \"${it}\"" }.join(' ')
+		: ""
 	def inputNormFlag     = input_norm_sne ? "--inputNormalizationSNE \"${input_norm_sne}\"" : ""
 	def sampleLinkingFlag = sample_linking ? "--sampleLinking \"${sample_linking}\"" : ""
 	"""
@@ -69,6 +73,7 @@ process MANAGE_SNE_PROCESS {
 
 	echo "Nextflow working directory: \$PWD"
 	echo "Input SNE file: ${sne_file}"
+	echo "Report schema(s): ${rs_files}"
 
 	mkdir -p "${output_dir}"
 
@@ -80,6 +85,7 @@ process MANAGE_SNE_PROCESS {
 	-n "${params.JOB_NAME}" \
 	${params.PROP_SEARCH ?: ''} \
 	${COND_SETUP ? "-con \"${COND_SETUP}\"" : ""} \
+	${reportFlags} \
 	${PROP_DIA ? "-s \"${PROP_DIA}\"" : ""} \
 	${inputNormFlag} \
 	${sampleLinkingFlag}

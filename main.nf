@@ -348,9 +348,10 @@ workflow {
 }
 
 // ============================================================
-// Standalone manageSNE execution (separate from ./rs/ reporting):
+// Standalone manageSNE execution:
 //   Apply PROP_DIA (-s), COND_SETUP (-con), INPUT_NORM_SNE (--inputNormalizationSNE),
-//   and/or SAMPLE_LINKING (--sampleLinking) to an existing .sne file.
+//   and/or SAMPLE_LINKING (--sampleLinking) to an existing .sne file, save the new .sne,
+//   and export any *.rs report schemas found in ./rs/.
 //   nextflow run main.nf -entry MANAGE_SNE -params-file params.yaml --sne path/to/file.sne
 // ============================================================
 workflow MANAGE_SNE {
@@ -366,6 +367,13 @@ workflow MANAGE_SNE {
 	}
 
 	def snePath       = resolveSneFile()
+	def rsInfo        = discoverReportFiles()
+	if (rsInfo.files) {
+		log.info "Using report schema(s) from ${rsInfo.dir}: ${rsInfo.files}"
+	} else {
+		log.info "No .rs report schema files found in ${rsInfo.dir}; using default Spectronaut report settings."
+	}
+
 	def PROP_DIA      = (params.PROP_DIA && !params.PROP_DIA.contains("null")) ? resolveFilePath(params.PROP_DIA) : ""
 	def COND_SETUP    = (params.COND_SETUP && !params.COND_SETUP.contains("null")) ? resolveFilePath(params.COND_SETUP) : ""
 	def inputNormSne  = resolveOptionalPathInput(params.INPUT_NORM_SNE, 'INPUT_NORM_SNE')
@@ -375,8 +383,9 @@ workflow MANAGE_SNE {
 	def Spectronaut = Channel.value(spec_bin)
 	def SN_license  = Channel.value(license)
 	def sne_ch      = Channel.fromPath(snePath, checkIfExists: true)
+	def rs_ch       = rsInfo.files ? Channel.value(rsInfo.files.collect { file(it) }) : []
 
-	MANAGE_SNE_PROCESS(Spectronaut, SN_license, sne_ch, PROP_DIA, COND_SETUP, inputNormSne, sampleLinking, params.manage_sne_output)
+	MANAGE_SNE_PROCESS(Spectronaut, SN_license, sne_ch, PROP_DIA, rs_ch, COND_SETUP, inputNormSne, sampleLinking, params.manage_sne_output)
 }
 
 // ============================================================

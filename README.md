@@ -150,7 +150,7 @@ When users `-resume` in their command, Nextflow automatically resumes the search
 ## Standalone Post-Processing & Reporting
 
 ### 1. Standalone `manageSNE` (`-entry MANAGE_SNE`)
-Run `manageSNE` on an existing `.sne` file (separate from `./rs/` report export) to apply a `.prop` settings file (`PROP_DIA`), condition setup (`COND_SETUP`), or PTM input normalization (`INPUT_NORM_SNE` + `SAMPLE_LINKING`):
+Run `manageSNE --merge` on an existing `.sne` file to apply a `.prop` settings file (`PROP_DIA`), condition setup (`COND_SETUP`), or PTM input normalization (`INPUT_NORM_SNE` + `SAMPLE_LINKING`), save the updated `.sne`, and export any `*.rs` schemas found in `./rs/`:
 ```bash
 nextflow -bg run /path/to/main.nf \
          -entry MANAGE_SNE \
@@ -159,7 +159,7 @@ nextflow -bg run /path/to/main.nf \
          --INPUT_NORM_SNE /path/to/proteome_input.sne \
          --SAMPLE_LINKING /path/to/SampleLinking.tsv >> nextflow_cmd.log
 ```
-* Runs `manageSNE --merge` and saves the updated `.sne` (and post-analysis summary files) to `out_manage_sne/` (override with `--manage_sne_output <dir>`).
+* Saves the updated `.sne` and exported reports to `out_manage_sne/` (override with `--manage_sne_output <dir>`).
 
 ### 2. Standalone Report Generation (`-entry REPORT`)
 Export reports from an existing `.sne` file using all `*.rs` schemas in `./rs/` (override directory with `--rs_dir <dir>`):
