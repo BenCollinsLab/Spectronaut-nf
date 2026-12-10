@@ -159,7 +159,7 @@ nextflow -bg run /path/to/main.nf \
          --INPUT_NORM_SNE /path/to/proteome_input.sne \
          --SAMPLE_LINKING /path/to/SampleLinking.tsv >> nextflow_cmd.log
 ```
-* Outputs are written to `out_manage_sne/` (override with `--manage_sne_output <dir>`).
+* Runs `manageSNE --merge` and saves the updated `.sne` (and post-analysis summary files) to `out_manage_sne/` (override with `--manage_sne_output <dir>`).
 
 ### 2. Standalone Report Generation (`-entry REPORT`)
 Export reports from an existing `.sne` file using all `*.rs` schemas in `./rs/` (override directory with `--rs_dir <dir>`):

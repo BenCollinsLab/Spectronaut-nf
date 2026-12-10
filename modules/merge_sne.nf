@@ -74,7 +74,7 @@ process MANAGE_SNE_PROCESS {
 
 	dotnet ${SPEC_BIN} activate ${LICENSE}
 
-	dotnet ${SPEC_BIN} manageSNE -setTemp "${params.tmp_dir}" \
+	dotnet ${SPEC_BIN} manageSNE --merge -setTemp "${params.tmp_dir}" \
 	-f "${sne_file}" \
 	-o "${output_dir}" \
 	-n "${params.JOB_NAME}" \
